@@ -230,6 +230,10 @@ function ConvertTo-JsString([string]$Value) {
 # Example: one cart slot line, and one route line (numbers forced to integers)
 "  $($slot):{p:$(ConvertTo-JsString $row.DoorType),d:$(ConvertTo-JsString $row.DoorCode)},"
 "  $($slot):[$((@($sections) | ForEach-Object { [int]$_ }) -join ',')],"
+
+# Rev H: a route that also names parts not found on the rack (shown as section 0
+# with the part number). Section numbers stay integers, part numbers go through the function.
+"  $($slot):[$((@($entries) | ForEach-Object { if ("$_" -match '^\d+$') { [int]$_ } else { ConvertTo-JsString $_ } }) -join ',')],"
 ```
 
 Note the values are written **without** surrounding quotes; the function adds them.
@@ -243,6 +247,36 @@ Note the values are written **without** surrounding quotes; the function adds th
 - If the page is ever served from a web server, also send the header
   `Content-Security-Policy: frame-ancestors 'self'` to stop other sites
   framing it (a page file cannot set this itself).
+
+---
+
+## New Door Layout and Section 0 (RH and LH pages, Rev H)
+
+- **Built-in layout:** the part numbers, descriptions, bin sizes and pictures
+  from `warehouse-pick-RH-settings.json` and `warehouse-pick-LH-settings.json`
+  (new door) are now the defaults built into each page. The two settings files
+  in this repository are the same new versions.
+- A screen that has its own saved edits keeps showing them. To bring such a
+  screen to the new layout, put the new settings file in its linked folder
+  (it loads on the next refresh) or use **Import**.
+- **Section 0 shows the part number.** In `PICK_ROUTES`, a part the query
+  cannot find on the rack can be written as its part number **in quotes**
+  instead of `0`:
+
+  ```js
+  3:[5,12,"PCPE27406AR03.HA"],
+  ```
+
+  The page looks the part number up on the rack (ignoring spaces and
+  upper/lower case). If a visible section holds it, that section lights up as
+  usual. If not, the pick list shows a red **0** row with the part number and
+  "NOT ON RACK", the cart slot gets a red `0` chip, and the footer lists the
+  missing part numbers. **⚙ Settings** lists them under Data checks too.
+- A bare `0` still works but cannot say which part was called: it shows as
+  "Part not on rack, part number not sent".
+- In the query script, write the part number with `ConvertTo-JsString` (see
+  Security below), never by hand between quotes. A part number without quotes
+  stops the page from loading.
 
 ---
 
